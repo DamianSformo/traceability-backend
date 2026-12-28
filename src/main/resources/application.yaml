@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: traceability
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/traceability?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      # Use an existing schema; do not recreate tables at startup or shutdown.
+      ddl-auto: validate
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    enabled: true
+
+app:
+  seed-data: true
+  auth:
+    jwt:
+      # Required: Base64-encoded random key with at least 32 bytes.
+      secret: ${JWT_SECRET}
+      access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
+    initial-admin:
+      # Required for the first startup; the password is stored as a BCrypt hash.
+      email: ${INITIAL_ADMIN_EMAIL}
+      password: ${INITIAL_ADMIN_PASSWORD}
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:4200}
+
+server:
+  port: ${PORT:8080}
+  # Required behind Nginx, Caddy, Traefik or a cloud load balancer.
+  forward-headers-strategy: framework
+
+logging:
+  level:
+    org.hibernate.SQL: debug

@@ -1,0 +1,27 @@
+spring:
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+
+app:
+  seed-data: false
+
+server:
+  forward-headers-strategy: framework
+  # Option A: TLS termination at a reverse proxy/load balancer.
+  # Leave SERVER_SSL_ENABLED=false and configure HTTPS and X-Forwarded-* at the proxy.
+  #
+  # Option B: TLS directly in Spring Boot.
+  # Set SERVER_SSL_ENABLED=true and provide the PKCS12 keystore variables below.
+  ssl:
+    enabled: ${SERVER_SSL_ENABLED:false}
+    key-store: ${SERVER_SSL_KEY_STORE:}
+    key-store-password: ${SERVER_SSL_KEY_STORE_PASSWORD:}
+    key-store-type: ${SERVER_SSL_KEY_STORE_TYPE:PKCS12}
+    key-alias: ${SERVER_SSL_KEY_ALIAS:}
+
+logging:
+  level:
+    org.hibernate.SQL: warn

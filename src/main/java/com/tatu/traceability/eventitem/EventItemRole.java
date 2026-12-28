@@ -1,0 +1,5 @@
+package com.tatu.traceability.eventitem;
+
+public enum EventItemRole {
+    CREACION, CREACION_ITEM, TRANSFORMACION, CONSUMO, DESCARTE, AJUSTE_POSITIVO, AJUSTE_NEGATIVO, CAMBIO_UBICACION
+}

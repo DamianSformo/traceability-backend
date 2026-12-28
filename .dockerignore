@@ -1,0 +1,11 @@
+.git
+.idea
+.vscode
+target
+.mvn
+mvnw
+mvnw.cmd
+src/test
+.env
+.env.*
+application-local.yaml

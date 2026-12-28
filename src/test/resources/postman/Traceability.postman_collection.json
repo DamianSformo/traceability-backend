@@ -1,0 +1,157 @@
+{
+  "info": {
+    "name": "Traceability API - Full Tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.1.0",
+    "description": "Postman collection with end-to-end requests for Product, Batch, Item, Event, EventItem and QR. Use the runner to execute in sequence."
+  },
+  "item": [
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "List Categories Lite",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/categories/lite/all", "host": ["{{baseUrl}}"], "path": ["api","categories","lite","all"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Suppliers",
+      "item": [
+        {
+          "name": "List Suppliers Lite",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/suppliers/lite/all", "host": ["{{baseUrl}}"], "path": ["api","suppliers","lite","all"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "Create Product",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/products", "host": ["{{baseUrl}}"], "path": ["api","products"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tomato\",\n  \"category\": \"Vegetable\",\n  \"baseUnit\": \"KG\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Created product', function () {pm.response.to.have.status(201);});",
+                  "var json = pm.response.json();",
+                  "pm.environment.set('productId', json.id);",
+                  "pm.environment.set('productName', json.name);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Product",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/products/{{productId}}", "host": ["{{baseUrl}}"], "path": ["api","products","{{productId}}"] }
+          }
+        },
+        {
+          "name": "List Products",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/products", "host": ["{{baseUrl}}"], "path": ["api","products"] } }
+        },
+        {
+          "name": "Update Product",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/products/{{productId}}", "host": ["{{baseUrl}}"], "path": ["api","products","{{productId}}"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Tomato - Updated\",\n  \"category\": \"Vegetable\",\n  \"baseUnit\": \"KG\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Updated', function(){pm.response.to.have.status(200);});","var json = pm.response.json();","pm.environment.set('productName', json.name);"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Delete Product",
+          "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/products/{{productId}}", "host": ["{{baseUrl}}"], "path": ["api","products","{{productId}}"] } }
+        }
+      ]
+    },
+    {
+      "name": "Batches",
+      "item": [
+        {
+          "name": "Create Batch",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/batches", "host": ["{{baseUrl}}"], "path": ["api","batches"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"code\": \"BATCH-001\",\n  \"intakeDate\": \"2026-08-27\",\n  \"originalQuantity\": 100.000,\n  \"unit\": \"KG\",\n  \"supplier\": \"Supplier A\",\n  \"price\": 10.50,\n  \"originalExpirationDate\": null,\n  \"notes\": \"First intake\"\n}"
+            }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Created batch', function () {pm.response.to.have.status(201);});","var json = pm.response.json();","pm.environment.set('batchId', json.id);"], "type": "text/javascript" } }]
+        },
+        { "name": "Get Batch", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/batches/{{batchId}}", "host": ["{{baseUrl}}"], "path": ["api","batches","{{batchId}}"] } } },
+        { "name": "List Batches", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/batches", "host": ["{{baseUrl}}"], "path": ["api","batches"] } } },
+        { "name": "Update Batch", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/batches/{{batchId}}", "host": ["{{baseUrl}}"], "path": ["api","batches","{{batchId}}"] }, "body": { "mode": "raw", "raw": "{\n  \"productId\": {{productId}},\n  \"code\": \"BATCH-001-UPDATED\",\n  \"intakeDate\": \"2026-08-27\",\n  \"originalQuantity\": 100.000,\n  \"unit\": \"KG\",\n  \"supplier\": \"Supplier A\",\n  \"price\": 10.50,\n  \"originalExpirationDate\": null,\n  \"notes\": \"Updated notes\"\n}" } } ,
+        { "name": "Delete Batch", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/batches/{{batchId}}", "host": ["{{baseUrl}}"], "path": ["api","batches","{{batchId}}"] } } }
+      ]
+    },
+    {
+      "name": "Events",
+      "item": [
+        {
+          "name": "Create Event",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": { "raw": "{{baseUrl}}/api/events", "host": ["{{baseUrl}}"], "path": ["api","events"] }, "body": { "mode": "raw", "raw": "{\n  \"eventTypeId\": 1,\n  \"code\": \"EV-001\",\n  \"name\": \"Intake Tomato\",\n  \"eventDate\": \"2026-08-27T12:00:00\",\n  \"description\": \"Initial intake\",\n  \"notes\": \"notes\"\n}" }, "event": [{ "listen": "test", "script": { "exec": ["pm.test('Created event', function () {pm.response.to.have.status(201);});","var json = pm.response.json();","pm.environment.set('eventId', json.id);"], "type": "text/javascript" } }] }
+      ]
+    },
+    {
+      "name": "Items",
+      "item": [
+        {
+          "name": "Create Item",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/items", "host": ["{{baseUrl}}"], "path": ["api","items"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"batchId\": {{batchId}},\n  \"originEventId\": {{eventId}},\n  \"initialQuantity\": 100.000,\n  \"currentQuantity\": 100.000,\n  \"unit\": \"KG\",\n  \"locationId\": null,\n  \"statusId\": 1,\n  \"createdDate\": \"2026-08-27T12:00:00\",\n  \"expirationDate\": null\n}"
+            }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Created item', function () {pm.response.to.have.status(201);});","var json = pm.response.json();","pm.environment.set('itemId', json.id);"], "type": "text/javascript" } }]
+        }
+      ]
+    },
+    {
+      "name": "EventItems",
+      "item": [
+        {
+          "name": "Create EventItem",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/event-items", "host": ["{{baseUrl}}"], "path": ["api","event-items"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"itemId\": {{itemId}},\n  \"role\": \"INPUT\",\n  \"quantity\": 100.000,\n  \"unit\": \"KG\"\n}"
+            }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Created eventItem', function () {pm.response.to.have.status(201);});","var json = pm.response.json();","pm.environment.set('eventItemId', json.id);"], "type": "text/javascript" } }]
+        }
+      ]
+    }
+  ]
+}

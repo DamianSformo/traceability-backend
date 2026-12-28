@@ -1,0 +1,3 @@
+# Activate only for local development with SPRING_PROFILES_ACTIVE=dev.
+server:
+  address: 127.0.0.1
