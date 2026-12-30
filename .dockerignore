@@ -8,4 +8,5 @@ mvnw.cmd
 src/test
 .env
 .env.*
+gha-creds-*.json
 application-local.yaml

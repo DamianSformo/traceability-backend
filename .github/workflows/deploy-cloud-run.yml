@@ -1,0 +1,72 @@
+name: Publish and deploy backend
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cloud-run-backend
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION }}
+  IMAGE_REPOSITORY: ${{ vars.BACKEND_IMAGE_REPOSITORY }}
+  DEPLOY_ENABLED: ${{ vars.CLOUD_RUN_DEPLOY_ENABLED }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${PROJECT_ID:?Set the GCP_PROJECT_ID repository variable}"
+          : "${REGION:?Set the GCP_REGION repository variable}"
+          : "${IMAGE_REPOSITORY:?Set the BACKEND_IMAGE_REPOSITORY repository variable}"
+          case "${DEPLOY_ENABLED}" in
+            true|false) ;;
+            *) echo "Set CLOUD_RUN_DEPLOY_ENABLED to true or false" >&2; exit 1 ;;
+          esac
+
+      - name: Check out backend
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Build image
+        run: docker build --tag "${IMAGE_REPOSITORY}:${GITHUB_SHA}" .
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f
+
+      - name: Push image
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker push "${IMAGE_REPOSITORY}:${GITHUB_SHA}"
+          echo "Published image: ${IMAGE_REPOSITORY}:${GITHUB_SHA}"
+
+      - name: Deploy Cloud Run
+        if: ${{ vars.CLOUD_RUN_DEPLOY_ENABLED == 'true' }}
+        run: |
+          set -euo pipefail
+          gcloud run services update traceability-backend \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --image "${IMAGE_REPOSITORY}:${GITHUB_SHA}" \
+            --quiet
+
+      - name: Explain bootstrap mode
+        if: ${{ vars.CLOUD_RUN_DEPLOY_ENABLED == 'false' }}
+        run: echo "Image published; deployment is disabled until Cloud Run is created with Terraform."
