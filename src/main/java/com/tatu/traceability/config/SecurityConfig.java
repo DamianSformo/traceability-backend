@@ -37,8 +37,10 @@ import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 @EnableConfigurationProperties(AuthProperties.class)
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment) throws Exception {
-        if (!environment.acceptsProfiles(Profiles.of("dev & !prod"))) {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            @Value("${app.security.require-https:true}") boolean requireHttps) throws Exception {
+        if (requireHttps) {
             http.redirectToHttps(Customizer.withDefaults());
         }
         return http
