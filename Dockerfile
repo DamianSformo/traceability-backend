@@ -12,6 +12,9 @@ FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 
+ARG APP_REVISION=local
+ENV APP_REVISION=${APP_REVISION}
+
 RUN groupadd --system spring \
     && useradd --system --gid spring --home-dir /app spring
 

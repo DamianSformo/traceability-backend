@@ -3,6 +3,7 @@ package com.tatu.traceability.config;
 import com.tatu.traceability.AuthTestProperties;
 import com.tatu.traceability.supplier.SupplierController;
 import com.tatu.traceability.supplier.SupplierService;
+import com.tatu.traceability.version.VersionController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -28,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SpringdocCompatibilityTest extends AuthTestProperties {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration(exclude = DataSourceAutoConfiguration.class)
-    @Import({SupplierController.class, OpenApiConfig.class, SecurityConfig.class})
+    @Import({SupplierController.class, VersionController.class, OpenApiConfig.class, SecurityConfig.class})
     static class TestApplication {
     }
 
@@ -55,5 +56,11 @@ class SpringdocCompatibilityTest extends AuthTestProperties {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Swagger UI")));
         mvc.perform(get("/api/suppliers")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void requiresAuthenticationForVersion() throws Exception {
+        mvc.perform(get("/api/version"))
+                .andExpect(status().isUnauthorized());
     }
 }

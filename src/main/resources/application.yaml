@@ -24,6 +24,8 @@ spring:
     enabled: true
 
 app:
+  version: @project.version@
+  revision: ${APP_REVISION:dev}
   seed-data: ${APP_SEED_DATA:false}
   auth:
     jwt:
