@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Build image
-        run: docker build --tag "${IMAGE_REPOSITORY}:${GITHUB_SHA}" .
+        run: docker build --build-arg APP_REVISION="${GITHUB_SHA}" --tag "${IMAGE_REPOSITORY}:${GITHUB_SHA}" .
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed
