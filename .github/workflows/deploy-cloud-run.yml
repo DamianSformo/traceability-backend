@@ -38,6 +38,9 @@ jobs:
       - name: Check out backend
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
+      - name: Run tests
+        run: bash ./mvnw -B -ntp test
+
       - name: Build image
         run: docker build --build-arg APP_REVISION="${GITHUB_SHA}" --tag "${IMAGE_REPOSITORY}:${GITHUB_SHA}" .
 
