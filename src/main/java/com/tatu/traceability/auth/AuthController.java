@@ -30,7 +30,7 @@ public class AuthController {
         while (peerRequest instanceof ServletRequestWrapper wrapper) {
             peerRequest = wrapper.getRequest();
         }
-        try (var attempt = rateLimiter.begin(peerRequest.getRemoteAddr())) {
+        try (LoginRateLimiter.Attempt attempt = rateLimiter.begin(peerRequest.getRemoteAddr())) {
             try {
                 return ResponseEntity.ok(authService.login(request));
             } catch (BadCredentialsException ex) {

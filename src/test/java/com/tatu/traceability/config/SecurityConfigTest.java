@@ -10,6 +10,7 @@ import org.springframework.security.web.FilterChainProxy;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Map;
 
@@ -49,11 +50,13 @@ class SecurityConfigTest {
         context.getEnvironment().setActiveProfiles(profiles);
         byte[] secret = new byte[32];
         new SecureRandom().nextBytes(secret);
+        boolean localDev = Arrays.asList(profiles).contains("dev") && !Arrays.asList(profiles).contains("prod");
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test", Map.of(
                 "app.auth.jwt.secret", Base64.getEncoder().encodeToString(secret),
                 "app.auth.jwt.access-token-ttl", "PT15M",
                 "app.auth.initial-admin.email", "test@example.com",
                 "app.auth.initial-admin.password", "test-password",
+                "app.security.require-https", Boolean.toString(!localDev),
                 "app.cors.allowed-origin", "http://localhost:4200")));
         context.register(SecurityConfig.class);
         context.refresh();

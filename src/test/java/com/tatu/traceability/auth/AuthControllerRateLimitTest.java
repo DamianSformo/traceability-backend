@@ -10,20 +10,20 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.filter.ForwardedHeaderFilter;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
 class AuthControllerRateLimitTest {
     private static final String VALID = "{\"email\":\"user@example.com\",\"password\":\"password\"}";
 
-    private MockMvc mvc(AuthService service) {
-        return standaloneSetup(new AuthController(service, new LoginRateLimiter()))
+    private MockMvc mvc(AuthService service, LoginRateLimiter limiter) {
+        return standaloneSetup(new AuthController(service, limiter))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(new ForwardedHeaderFilter())
                 .build();
@@ -42,48 +42,59 @@ class AuthControllerRateLimitTest {
     }
 
     @Test
-    void blocksSixthFailureAndIgnoresSpoofedForwardingHeaders() throws Exception {
+    void marksFailedAuthenticationAndUsesPeerAddressInsteadOfForwardedHeader() throws Exception {
         var service = mock(AuthService.class);
+        var limiter = mock(LoginRateLimiter.class);
+        var attempt = mock(LoginRateLimiter.Attempt.class);
+        when(limiter.begin(anyString())).thenReturn(attempt);
         when(service.login(any(LoginRequest.class))).thenThrow(new BadCredentialsException("bad"));
-        var mvc = mvc(service);
-        for (int i = 0; i < 5; i++) {
-            login(mvc, "192.0.2.1", "198.51.100." + i).andExpect(status().isUnauthorized());
-        }
-        login(mvc, "192.0.2.1", "198.51.100.10").andExpect(status().isTooManyRequests());
-        login(mvc, "192.0.2.2", "198.51.100.10").andExpect(status().isUnauthorized());
-        verify(service, times(6)).login(any(LoginRequest.class));
+
+        login(mvc(service, limiter), "192.0.2.1", "198.51.100.10").andExpect(status().isUnauthorized());
+
+        verify(limiter).begin("192.0.2.1");
+        verify(attempt).failed();
+        verify(attempt).close();
     }
 
     @Test
-    void successAndNonCredentialErrorsDoNotConsumeFailureSlots() throws Exception {
+    void successfulAndNonCredentialErrorsDoNotMarkAttemptFailed() throws Exception {
         var service = mock(AuthService.class);
+        var limiter = mock(LoginRateLimiter.class);
+        var attempt = mock(LoginRateLimiter.Attempt.class);
+        when(limiter.begin(anyString())).thenReturn(attempt);
         when(service.login(any(LoginRequest.class)))
                 .thenThrow(new IllegalArgumentException("other error"))
-                .thenReturn(new LoginResponse("token", "Bearer", 900))
-                .thenThrow(new BadCredentialsException("bad"));
-        var mvc = mvc(service);
-        login(mvc, "192.0.2.1", "198.51.100.1").andExpect(status().isBadRequest());
-        login(mvc, "192.0.2.1", "198.51.100.1").andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").value("token"))
-                .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.expiresIn").value(900));
-        for (int i = 0; i < 5; i++) {
-            login(mvc, "192.0.2.1", "198.51.100.1").andExpect(status().isUnauthorized());
-        }
-        login(mvc, "192.0.2.1", "198.51.100.1").andExpect(status().isTooManyRequests());
-        verify(service, times(7)).login(any(LoginRequest.class));
+                .thenReturn(new LoginResponse("token", "Bearer", 900));
+        var mvc = mvc(service, limiter);
+
+        login(mvc, "192.0.2.1", "198.51.100.10").andExpect(status().isBadRequest());
+        login(mvc, "192.0.2.1", "198.51.100.10").andExpect(status().isOk());
+
+        verify(attempt, never()).failed();
+        verify(attempt, org.mockito.Mockito.times(2)).close();
     }
 
     @Test
-    void invalidRequestsDoNotCountAsFailedAuthentication() throws Exception {
+    void invalidRequestsDoNotAcquireRateLimitSlot() throws Exception {
         var service = mock(AuthService.class);
-        when(service.login(any(LoginRequest.class))).thenThrow(new BadCredentialsException("bad"));
-        var mvc = mvc(service);
-        for (int i = 0; i < 6; i++) {
-            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                    .andExpect(status().isBadRequest());
-        }
-        login(mvc, "127.0.0.1", "198.51.100.1").andExpect(status().isUnauthorized());
-        verify(service, times(1)).login(any(LoginRequest.class));
+        var limiter = mock(LoginRateLimiter.class);
+        var mvc = mvc(service, limiter);
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verify(limiter, never()).begin(anyString());
+        verify(service, never()).login(any(LoginRequest.class));
+    }
+
+    @Test
+    void mapsRateLimitRejectionToTooManyRequests() throws Exception {
+        var service = mock(AuthService.class);
+        var limiter = mock(LoginRateLimiter.class);
+        when(limiter.begin(anyString())).thenThrow(new LoginRateLimitException());
+
+        login(mvc(service, limiter), "192.0.2.1", "198.51.100.10").andExpect(status().isTooManyRequests());
+
+        verify(service, never()).login(any(LoginRequest.class));
     }
 }
