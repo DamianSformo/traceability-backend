@@ -16,10 +16,14 @@ public record BatchLiteResponse(
         BigDecimal price,
         LocalDate intakeDate,
         long itemsGenerated,
+        long activeItemsCount,
         Boolean stock,
         Boolean fullyAllocated
 ) {
     public static BatchLiteResponse fromEntity(Batch batch, long itemsGenerated, List<Item> items) {
+        long activeItemsCount = items.stream()
+                .filter(item -> Boolean.TRUE.equals(item.getActive()))
+                .count();
         Boolean stock = null;
         if (items.stream().anyMatch(item -> Boolean.TRUE.equals(item.getActive()))) {
             stock = items.stream()
@@ -41,6 +45,7 @@ public record BatchLiteResponse(
                 batch.getPrice(),
                 batch.getIntakeDate(),
                 itemsGenerated,
+                activeItemsCount,
                 stock,
                 fullyAllocated
         );

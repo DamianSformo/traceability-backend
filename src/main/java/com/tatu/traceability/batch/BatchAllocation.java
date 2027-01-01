@@ -11,6 +11,7 @@ public final class BatchAllocation {
 
     public static BigDecimal allocated(List<Item> items) {
         return items.stream()
+                .filter(item -> Boolean.TRUE.equals(item.getActive()))
                 .map(Item::getBatchAllocationQuantity)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

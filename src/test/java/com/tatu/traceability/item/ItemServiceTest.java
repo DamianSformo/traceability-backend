@@ -37,18 +37,34 @@ import static org.mockito.Mockito.when;
 
 class ItemServiceTest {
     @Test
+    void rejectsCreatingAnItemWithoutABatch() {
+        var items = mock(ItemRepository.class);
+        var service = new ItemService(items, mock(ProductRepository.class), mock(BatchRepository.class),
+                mock(LocationRepository.class), mock(EventRepository.class), mock(EventItemRepository.class));
+        var request = new ItemRequest("Item", 1, null, BigDecimal.ONE, BigDecimal.ONE, null, LocalDateTime.now(), null);
+
+        var error = assertThrows(IllegalArgumentException.class, () -> service.create(request));
+
+        assertEquals("A batch is required to create an item", error.getMessage());
+        verify(items, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
     void recordsHistoryAndPreventsReassigningAnItem() {
         var items = mock(ItemRepository.class);
         var products = mock(ProductRepository.class);
-        var service = new ItemService(items, products, mock(BatchRepository.class), mock(LocationRepository.class),
+        var batches = mock(BatchRepository.class);
+        var service = new ItemService(items, products, batches, mock(LocationRepository.class),
                 mock(EventRepository.class), mock(EventItemRepository.class));
         var first = Product.builder().id(1).baseUnit(BaseUnit.KG).build();
         var second = Product.builder().id(2).baseUnit(BaseUnit.KG).build();
         when(products.findByIdForUpdate(1)).thenReturn(Optional.of(first));
         when(products.findByIdForUpdate(2)).thenReturn(Optional.of(second));
+        when(batches.findActiveByIdForUpdate(2)).thenReturn(Optional.of(
+                Batch.builder().id(2).product(first).originalQuantity(BigDecimal.TEN).build()));
         when(items.save(any(Item.class))).thenAnswer(invocation -> invocation.getArgument(0));
         var now = LocalDateTime.now();
-        service.create(new ItemRequest("Item", 1, null, BigDecimal.ONE, BigDecimal.ONE, null, now, null));
+        service.create(new ItemRequest("Item", 1, 2, BigDecimal.ONE, BigDecimal.ONE, null, now, null));
         when(items.findActiveByIdForUpdate(3L)).thenReturn(Optional.of(Item.builder()
                 .product(first).initialQuantity(BigDecimal.ONE).currentQuantity(BigDecimal.ONE).build()));
         assertThrows(ResourceConflictException.class,
@@ -64,7 +80,7 @@ class ItemServiceTest {
         var service = new ItemService(items, products, mock(BatchRepository.class), mock(LocationRepository.class),
                 mock(EventRepository.class), mock(EventItemRepository.class));
         when(products.findByIdForUpdate(1)).thenReturn(Optional.of(Product.builder().id(1).baseUnit(BaseUnit.G).build()));
-        var request = new ItemRequest("Harina", 1, null, new BigDecimal("0.5"), new BigDecimal("0.5"),
+        var request = new ItemRequest("Harina", 1, 2, new BigDecimal("0.5"), new BigDecimal("0.5"),
                 null, LocalDateTime.now(), null);
         assertThrows(IllegalArgumentException.class, () -> service.create(request));
         verify(items, org.mockito.Mockito.never()).save(any());
@@ -121,7 +137,7 @@ class ItemServiceTest {
     }
 
     @Test
-    void countsDeletedItemsButNotDerivedItemsWhenAllocating() {
+    void doesNotCountDeactivatedItemsTowardBatchAvailability() {
         var items = mock(ItemRepository.class);
         var products = mock(ProductRepository.class);
         var batches = mock(BatchRepository.class);
@@ -131,13 +147,16 @@ class ItemServiceTest {
         var batch = Batch.builder().id(2).product(product).originalQuantity(new BigDecimal("10")).build();
         when(products.findByIdForUpdate(1)).thenReturn(Optional.of(product));
         when(batches.findActiveByIdForUpdate(2)).thenReturn(Optional.of(batch));
+        when(items.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(items.findByBatchIdForUpdate(2)).thenReturn(List.of(
                 Item.builder().active(false).batchAllocationQuantity(new BigDecimal("7")).build(),
                 Item.builder().initialQuantity(new BigDecimal("5")).build()));
         var request = new ItemRequest("Tomate", 1, 2, new BigDecimal("3.001"), new BigDecimal("3.001"),
                 null, LocalDateTime.now(), null);
-        assertThrows(ResourceConflictException.class, () -> service.create(request));
-        verify(items, org.mockito.Mockito.never()).save(any());
+
+        service.create(request);
+
+        verify(items).save(any());
     }
 
     @Test
@@ -199,20 +218,18 @@ class ItemServiceTest {
     }
 
     @Test
-    void refusesToDeactivateStockButAllowsDeactivationOnceEmpty() {
+    void deactivatesItemWithStockWithoutChangingItsQuantity() {
         var items = mock(ItemRepository.class);
         var service = new ItemService(items, mock(ProductRepository.class), mock(BatchRepository.class),
                 mock(LocationRepository.class), mock(EventRepository.class), mock(EventItemRepository.class));
-        var item = Item.builder().id(3L).currentQuantity(BigDecimal.ONE).build();
+        var quantity = new BigDecimal("1.250");
+        var item = Item.builder().id(3L).currentQuantity(quantity).build();
         when(items.findActiveByIdForUpdate(3L)).thenReturn(Optional.of(item));
 
-        assertThrows(ResourceConflictException.class, () -> service.delete(3L));
-        assertTrue(item.getActive());
-        verify(items, org.mockito.Mockito.never()).save(any());
-
-        item.setCurrentQuantity(BigDecimal.ZERO);
         service.delete(3L);
+
         assertFalse(item.getActive());
+        assertEquals(quantity, item.getCurrentQuantity());
         verify(items).save(item);
     }
 }
