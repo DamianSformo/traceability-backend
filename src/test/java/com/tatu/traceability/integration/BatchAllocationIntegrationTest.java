@@ -69,19 +69,22 @@ class BatchAllocationIntegrationTest extends com.tatu.traceability.AuthTestPrope
     }
 
     @Test
-    void preventsItemReassignmentAndPreservesHistoryAfterDeactivation() {
+    void preventsItemReassignmentAndDeactivatesStockedItemsWithoutChangingStock() {
         var first = products.saveAndFlush(Product.builder()
                 .name("History first").baseUnit(BaseUnit.G).active(true).suppliers(Set.of()).build());
         var second = products.saveAndFlush(Product.builder()
                 .name("History second").baseUnit(BaseUnit.G).active(true).suppliers(Set.of()).build());
+        var batch = batches.saveAndFlush(Batch.builder()
+                .product(first).intakeDate(LocalDate.now()).originalQuantity(BigDecimal.ONE).build());
         var now = LocalDateTime.now();
-        var item = itemService.create(new ItemRequest("Item", first.getId(), null,
+        var item = itemService.create(new ItemRequest("Item", first.getId(), batch.getId(),
                 BigDecimal.ONE, BigDecimal.ONE, null, now, null));
         assertThrows(ResourceConflictException.class, () -> itemService.update(item.id(),
-                new ItemRequest("Item", second.getId(), null, BigDecimal.ONE, BigDecimal.ONE, null, now, null)));
-        assertThrows(ResourceConflictException.class, () -> itemService.delete(item.id()));
-        removeStock(item.id(), "Item", BigDecimal.ONE);
+                new ItemRequest("Item", second.getId(), batch.getId(), BigDecimal.ONE, BigDecimal.ONE, null, now, null)));
         itemService.delete(item.id());
+        var deactivatedItem = items.findById(item.id()).orElseThrow();
+        assertFalse(deactivatedItem.getActive());
+        assertEquals(0, deactivatedItem.getCurrentQuantity().compareTo(BigDecimal.ONE));
         assertFalse(productService.findById(first.getId()).unitChangeAllowed());
         assertThrows(ResourceConflictException.class, () -> productService.update(first.getId(),
                 new ProductRequest("History first", null, BaseUnit.KG, List.of())));

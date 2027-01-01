@@ -1,5 +1,6 @@
 package com.tatu.traceability.item;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Lock;
@@ -33,6 +34,10 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
     List<Item> findByBatchIdAndActiveTrue(Integer batchId);
 
     List<Item> findAllByActiveTrue();
+
+    @EntityGraph(attributePaths = {"product", "batch.product", "batch.supplier", "location", "qr"})
+    @Query("select i from Item i where i.active = true")
+    List<Item> findAllActiveForLite();
 
     java.util.Optional<Item> findByIdAndActiveTrue(Long id);
 

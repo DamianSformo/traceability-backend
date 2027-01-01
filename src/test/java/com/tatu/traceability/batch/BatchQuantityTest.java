@@ -104,14 +104,20 @@ class BatchQuantityTest {
     }
 
     @Test
-    void preservesDeletedAllocationsAndExcludesDerivedItemsFromAvailability() {
+    void releasesInactiveAllocationsButKeepsFullyConsumedActiveAllocations() {
         var product = Product.builder().id(1).baseUnit(BaseUnit.KG).build();
         var batch = Batch.builder().id(2).product(product).originalQuantity(new BigDecimal("10")).build();
-        var items = List.of(
-                Item.builder().active(false).batchAllocationQuantity(new BigDecimal("7")).build(),
-                Item.builder().active(true).initialQuantity(new BigDecimal("5")).currentQuantity(new BigDecimal("5")).build());
-        assertEquals(0, BatchResponse.fromEntity(batch, items).remainingQuantity().compareTo(new BigDecimal("3")));
-        assertEquals(false, BatchLiteResponse.fromEntity(batch, 2, items).fullyAllocated());
+        var deletedItem = Item.builder().active(false).batchAllocationQuantity(new BigDecimal("6")).build();
+        var consumedItem = Item.builder().active(true).currentQuantity(BigDecimal.ZERO)
+                .batchAllocationQuantity(new BigDecimal("6")).build();
+        var activeItem = Item.builder().active(true).batchAllocationQuantity(new BigDecimal("4")).build();
+
+        assertEquals(0, BatchAllocation.remaining(batch, List.of(deletedItem)).compareTo(new BigDecimal("10")));
+        assertEquals(0, BatchAllocation.remaining(batch, List.of(consumedItem)).compareTo(new BigDecimal("4")));
+        assertEquals(0, BatchAllocation.remaining(batch, List.of(deletedItem, activeItem)).compareTo(new BigDecimal("6")));
+        var response = BatchLiteResponse.fromEntity(batch, 1, List.of(deletedItem));
+        assertEquals(0, response.activeItemsCount());
+        assertFalse(response.fullyAllocated());
     }
 
     @Test

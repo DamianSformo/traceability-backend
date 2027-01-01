@@ -50,25 +50,25 @@ public class ItemService {
     }
 
     public ItemResponse create(ItemRequest request) {
+        if (request.batchId() == null) {
+            throw new IllegalArgumentException("A batch is required to create an item");
+        }
         var product = productRepository.findByIdForUpdate(request.productId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + request.productId()));
         product.getBaseUnit().validateQuantity(request.initialQuantity());
         product.getBaseUnit().validateQuantity(request.currentQuantity());
-        com.tatu.traceability.batch.Batch batch = null;
-        if (request.batchId() != null) {
-            batch = batchRepository.findActiveByIdForUpdate(request.batchId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Batch not found with id: " + request.batchId()));
-            if (!Objects.equals(batch.getProduct().getId(), product.getId())) {
-                throw new IllegalArgumentException("Item product must match batch product");
-            }
-            if (request.initialQuantity().signum() <= 0 ||
-                    request.currentQuantity().compareTo(request.initialQuantity()) != 0) {
-                throw new IllegalArgumentException("A batch item must start with its positive allocated quantity");
-            }
-            var remaining = BatchAllocation.remaining(batch, itemRepository.findByBatchIdForUpdate(batch.getId()));
-            if (request.initialQuantity().compareTo(remaining) > 0) {
-                throw new ResourceConflictException("Quantity exceeds the remaining batch allocation");
-            }
+        var batch = batchRepository.findActiveByIdForUpdate(request.batchId())
+                .orElseThrow(() -> new ResourceNotFoundException("Batch not found with id: " + request.batchId()));
+        if (!Objects.equals(batch.getProduct().getId(), product.getId())) {
+            throw new IllegalArgumentException("Item product must match batch product");
+        }
+        if (request.initialQuantity().signum() <= 0 ||
+                request.currentQuantity().compareTo(request.initialQuantity()) != 0) {
+            throw new IllegalArgumentException("A batch item must start with its positive allocated quantity");
+        }
+        var remaining = BatchAllocation.remaining(batch, itemRepository.findByBatchIdForUpdate(batch.getId()));
+        if (request.initialQuantity().compareTo(remaining) > 0) {
+            throw new ResourceConflictException("Quantity exceeds the remaining batch allocation");
         }
         com.tatu.traceability.location.Location location = null;
         if (request.locationId() != null) {
@@ -80,7 +80,7 @@ public class ItemService {
                 .product(product)
                 .batch(batch)
                 .initialQuantity(request.initialQuantity())
-                .batchAllocationQuantity(batch == null ? java.math.BigDecimal.ZERO : request.initialQuantity())
+                .batchAllocationQuantity(request.initialQuantity())
                 .currentQuantity(request.currentQuantity())
                 .location(location)
                 .createdDate(request.createdDate())
@@ -88,23 +88,21 @@ public class ItemService {
                 .build();
         product.setInventoryHistory(true);
         com.tatu.traceability.item.Item saved = itemRepository.save(it);
-        if (batch != null) {
-            Event event = eventRepository.save(Event.builder()
-                    .role(EventItemRole.CREACION)
-                    .eventDate(request.createdDate())
-                    .description("Creación desde lote")
-                    .build());
-            eventItemRepository.save(EventItem.builder()
-                    .event(event)
-                    .item(saved)
-                    .name(saved.getName())
-                    .quantity(saved.getInitialQuantity())
-                    .quantityBefore(java.math.BigDecimal.ZERO)
-                    .quantityAfter(saved.getInitialQuantity())
-                    .locationAfterId(location == null ? null : location.getId())
-                    .locationAfterName(location == null ? null : location.getName())
-                    .build());
-        }
+        Event event = eventRepository.save(Event.builder()
+                .role(EventItemRole.CREACION)
+                .eventDate(request.createdDate())
+                .description("Creación desde lote")
+                .build());
+        eventItemRepository.save(EventItem.builder()
+                .event(event)
+                .item(saved)
+                .name(saved.getName())
+                .quantity(saved.getInitialQuantity())
+                .quantityBefore(java.math.BigDecimal.ZERO)
+                .quantityAfter(saved.getInitialQuantity())
+                .locationAfterId(location == null ? null : location.getId())
+                .locationAfterName(location == null ? null : location.getName())
+                .build());
         return ItemResponse.fromEntity(saved);
     }
 
@@ -181,15 +179,12 @@ public class ItemService {
     public void delete(Long id) {
         com.tatu.traceability.item.Item it = itemRepository.findActiveByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Item not found with id: " + id));
-        if (it.getCurrentQuantity().signum() > 0) {
-            throw new ResourceConflictException("An item with stock cannot be deactivated; record a stock removal event first");
-        }
         it.setActive(false);
         itemRepository.save(it);
     }
 
     public List<ItemLiteResponse> listAllLite() {
-        return itemRepository.findAllByActiveTrue()
+        return itemRepository.findAllActiveForLite()
                 .stream()
                 .filter(item -> item.getCurrentQuantity() != null && item.getCurrentQuantity().signum() > 0)
                 .map(ItemLiteResponse::fromEntity)

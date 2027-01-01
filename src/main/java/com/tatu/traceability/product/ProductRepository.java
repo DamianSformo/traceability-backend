@@ -19,4 +19,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
     List<Product> findByActiveTrue();
 
     boolean existsBySuppliers_Id(Integer supplierId);
+
+    boolean existsByCategory_Id(Integer categoryId);
 }
